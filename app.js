@@ -1608,7 +1608,9 @@ function setTab(tab, options = {}) {
   const canAccessCommunity = Boolean(currentEvent?.ownerToken || (viewer && ['Confirmado', 'Confirmada'].includes(viewer.status)));
   if (!hasEvent && ['attendees', 'tasks', 'expenses', 'chat', 'photos'].includes(currentTab)) currentTab = 'overview';
   if (!canAccessCommunity && ['chat', 'photos'].includes(currentTab)) currentTab = 'overview';
-  $('#create-event-button')?.classList.toggle('hidden', currentTab !== 'events');
+  // La vista de eventos ya no tiene una pestaña propia visible; el botón debe
+  // estar disponible desde el inicio para poder crear el primer evento.
+  $('#create-event-button')?.classList.toggle('hidden', !['overview', 'events'].includes(currentTab));
   $('.event-label').classList.toggle('hidden', !hasEvent);
   $('.event-nav').classList.toggle('hidden', !hasEvent);
   $$('.event-nav [data-tab="chat"], .event-nav [data-tab="photos"]').forEach(button => button.classList.toggle('hidden', !canAccessCommunity));

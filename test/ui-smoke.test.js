@@ -32,10 +32,10 @@ test('el menú no deja una sección vacía y conserva la paleta azul y amarilla'
   assert.match(stylesCss, /\.help-spark \{ background: #fff3d9; color: #a96b10; \}/);
 });
 
-test('el menú usa iconos intuitivos para asistentes, compras y chat', () => {
-  assert.match(indexHtml, /data-tab="attendees"[^>]*>[\s\S]*👥/);
-  assert.match(indexHtml, /data-tab="tasks"[^>]*>[\s\S]*🛒/);
-  assert.match(indexHtml, /data-tab="chat"[^>]*>[\s\S]*💬/);
+test('el menú usa iconos SVG consistentes para cada apartado', () => {
+  assert.equal((indexHtml.match(/class="nav-icon"/g) || []).length, 6);
+  assert.equal((indexHtml.match(/<svg viewBox="0 0 24 24">/g) || []).length, 6);
+  assert.match(stylesCss, /\.nav-icon svg \{[^}]*stroke: currentColor/);
 });
 
 test('los componentes principales no recuperan fondos verdes', () => {
@@ -103,7 +103,7 @@ test('el organizador puede cambiar el estado de asistencia al editar', () => {
 
 test('crear evento solo se muestra desde la vista de eventos', () => {
   assert.match(indexHtml, /class="sidebar-create-button hidden" id="create-event-button"/);
-  assert.match(appJs, /create-event-button.*currentTab !== 'events'/s);
+  assert.match(appJs, /create-event-button.*!\['overview', 'events'\]\.includes\(currentTab\)/s);
   assert.doesNotMatch(indexHtml, /data-tab="events"[^>]*>.*Mis eventos/s);
   assert.doesNotMatch(indexHtml, /empty-create-event-button/);
 });
