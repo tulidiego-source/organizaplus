@@ -510,6 +510,7 @@ function activateEvent(event) {
   communityLoadedToken = '';
   restoreEventData(event.id);
   renderAll();
+  setTab(currentTab);
   const saved = persistAppState();
   if (currentEvent.inviteToken) refreshRemoteAttendees();
   return saved;
@@ -569,6 +570,7 @@ async function loadOwnedEvents() {
   currentViewerAttendeeId = currentEvent.viewerAttendeeId || '';
   restoreEventData(currentEvent.id);
   renderAll();
+  setTab(currentTab);
   persistAppState();
 }
 
@@ -1608,9 +1610,9 @@ function setTab(tab, options = {}) {
   const canAccessCommunity = Boolean(currentEvent?.ownerToken || (viewer && ['Confirmado', 'Confirmada'].includes(viewer.status)));
   if (!hasEvent && ['attendees', 'tasks', 'expenses', 'chat', 'photos'].includes(currentTab)) currentTab = 'overview';
   if (!canAccessCommunity && ['chat', 'photos'].includes(currentTab)) currentTab = 'overview';
-  // La vista de eventos ya no tiene una pestaña propia visible; el botón debe
-  // estar disponible desde el inicio para poder crear el primer evento.
-  $('#create-event-button')?.classList.toggle('hidden', !['overview', 'events'].includes(currentTab));
+  // El organizador debe poder crear eventos desde cualquier apartado del espacio.
+  const canCreateEvent = Boolean(authUser) && !/^\/join\//.test(window.location.pathname);
+  $('#create-event-button')?.classList.toggle('hidden', !canCreateEvent);
   $('.event-label').classList.toggle('hidden', !hasEvent);
   $('.event-nav').classList.toggle('hidden', !hasEvent);
   $$('.event-nav [data-tab="chat"], .event-nav [data-tab="photos"]').forEach(button => button.classList.toggle('hidden', !canAccessCommunity));
@@ -1737,9 +1739,18 @@ async function compressPhoto(file) {
 
 $('#chat-form').addEventListener('submit', async event => {
   event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.sending === 'true') return;
   const input = $('#chat-message');
+  const submitButton = form.querySelector('button[type="submit"]');
   const text = input.value.trim();
   if (!text || !currentEvent.inviteToken) return;
+  form.dataset.sending = 'true';
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.setAttribute('aria-busy', 'true');
+    submitButton.textContent = 'Enviando…';
+  }
   try {
     const result = await requestApi(`/api/invitations/${encodeURIComponent(currentEvent.inviteToken)}/chat`, { method: 'POST', headers: communityHeaders(), body: JSON.stringify({ text }) });
     communityMessages = result.chatMessages || [];
@@ -1748,7 +1759,16 @@ $('#chat-form').addEventListener('submit', async event => {
     communityLoadedToken = currentEvent.inviteToken;
     renderCommunity();
     renderNotifications();
-  } catch (error) { showToast(error.message); }
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    form.dataset.sending = 'false';
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.removeAttribute('aria-busy');
+      submitButton.innerHTML = 'Enviar <span>↗</span>';
+    }
+  }
 });
 
 $('#photo-input').addEventListener('change', async event => {

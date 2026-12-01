@@ -66,6 +66,13 @@ test('las novedades se actualizan en los puntos del menú', () => {
   assert.match(appJs, /touchend/);
 });
 
+test('el chat bloquea envíos duplicados mientras publica un mensaje', () => {
+  assert.match(appJs, /form\.dataset\.sending === 'true'/);
+  assert.match(appJs, /submitButton\.disabled = true/);
+  assert.match(appJs, /submitButton\.disabled = false/);
+  assert.match(appJs, /finally \{/);
+});
+
 test('los asistentes muestran el avatar elegido en su perfil', () => {
   assert.match(appJs, /function attendeeAvatarStyle\(person, fallbackIndex = 0\)/);
   assert.match(appJs, /customImageStyle\(value\)/);
@@ -101,9 +108,10 @@ test('el organizador puede cambiar el estado de asistencia al editar', () => {
   assert.match(appJs, /status: editedStatus/);
 });
 
-test('crear evento solo se muestra desde la vista de eventos', () => {
+test('crear evento queda disponible desde la vista principal', () => {
   assert.match(indexHtml, /class="sidebar-create-button hidden" id="create-event-button"/);
-  assert.match(appJs, /create-event-button.*!\['overview', 'events'\]\.includes\(currentTab\)/s);
+  assert.match(appJs, /const canCreateEvent = Boolean\(authUser\)/);
+  assert.match(appJs, /renderAll\(\);\s+setTab\(currentTab\);/s);
   assert.doesNotMatch(indexHtml, /data-tab="events"[^>]*>.*Mis eventos/s);
   assert.doesNotMatch(indexHtml, /empty-create-event-button/);
 });
