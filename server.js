@@ -54,6 +54,11 @@ function publicAttendees(attendees) {
   return attendees.map(({ email, privateToken, accountUserId, ...person }) => person);
 }
 
+function publicEvent(event) {
+  const { dateVotes, ...visibleEvent } = event || {};
+  return visibleEvent;
+}
+
 function notificationViewerKey(record, request, attendeeOverride = null) {
   if (record.ownerToken && request?.headers?.['x-organizer-token'] === record.ownerToken) return `organizer:${record.ownerToken}`;
   const attendee = attendeeOverride || attendeeForRequest(record, request);
@@ -169,7 +174,7 @@ function publicInvitation(record, request) {
     || (viewer && notification.recipientId === viewer.id)
   ).map(notification => publicNotification(record, notification, viewerKey));
   return {
-    event: record.event,
+    event: publicEvent(record.event),
     attendees: publicAttendees(record.attendees),
     tasks: record.tasks,
     dateOptions: record.dateOptions,
@@ -403,7 +408,7 @@ function createAppServer(options = {}) {
     const visibleNotifications = notificationsForViewer(record, viewerKey);
     const baseUrl = getPublicBaseUrl(request, configuredBaseUrl);
     return {
-      ...record.event,
+      ...publicEvent(record.event),
       id: record.event.id || record.clientEventId,
       inviteToken: record.token,
       inviteUrl: `${baseUrl}/join/${record.token}`,
@@ -1152,6 +1157,66 @@ function eventForAuthenticatedUser(record, request, user) {
         if (index === 0) throw new HttpError(400, 'El organizador no se puede eliminar del evento.');
         record.attendees.splice(index, 1);
          return publicInvitation(record, request);
+      });
+      sendJson(response, 200, result);
+      return;
+    }
+
+    const dateVoteMatch = url.pathname.match(/^\/api\/invitations\/([A-Za-z0-9_-]{32})\/date-vote$/);
+    if (request.method === 'POST' && dateVoteMatch) {
+      const body = await readJsonBody(request);
+      const result = await mutateStore(() => {
+        const record = records.find(item => item.token === dateVoteMatch[1]);
+        if (!record) throw new HttpError(404, 'La invitación no existe o ha caducado.');
+        const viewer = getCommunityViewer(record, request);
+        if (record.event.dateVotingClosed) throw new HttpError(409, 'La votación de fecha ya está cerrada.');
+        const option = (record.dateOptions || []).find(item => item.date === body?.date);
+        if (!option) throw new HttpError(400, 'La fecha elegida no está entre las opciones.');
+        const viewerKey = notificationViewerKey(record, request, viewer.attendee);
+        const dateVotes = record.event.dateVotes || {};
+        const previousDate = dateVotes[viewerKey] || (viewer.organizer ? record.event.date : '');
+        if (previousDate && previousDate !== option.date) {
+          const previousOption = record.dateOptions.find(item => item.date === previousDate);
+          if (previousOption) previousOption.votes = Math.max(0, previousOption.votes - 1);
+        }
+        if (previousDate !== option.date) option.votes += 1;
+        dateVotes[viewerKey] = option.date;
+        record.event.dateVotes = dateVotes;
+        const openNotificationIds = new Set((record.notifications || [])
+          .filter(notification => notification.targetType === 'date-voting' && notification.title === 'Votación de fecha abierta')
+          .map(notification => notification.id));
+        record.notifications = (record.notifications || []).map(notification => openNotificationIds.has(notification.id)
+          ? { ...notification, readBy: Array.from(new Set([...(notification.readBy || []), viewerKey])) }
+          : notification);
+        return publicInvitation(record, request);
+      });
+      sendJson(response, 200, result);
+      return;
+    }
+
+    const dateVotingMatch = url.pathname.match(/^\/api\/invitations\/([A-Za-z0-9_-]{32})\/date-voting$/);
+    if (request.method === 'PATCH' && dateVotingMatch) {
+      const body = await readJsonBody(request);
+      const result = await mutateStore(() => {
+        const record = records.find(item => item.token === dateVotingMatch[1]);
+        if (!record) throw new HttpError(404, 'La invitación no existe o ha caducado.');
+        if (!record.ownerToken || request.headers['x-organizer-token'] !== record.ownerToken) {
+          throw new HttpError(403, 'Solo el organizador puede cerrar la votación.');
+        }
+        const option = (record.dateOptions || []).find(item => item.date === body?.date);
+        if (!option) throw new HttpError(400, 'La fecha elegida no está entre las opciones.');
+        record.event = { ...record.event, date: option.date, time: option.time, dateVotingClosed: true };
+        delete record.event.dateVotes;
+        record.dateOptions = [{ ...option }];
+        const organizerKey = `organizer:${record.ownerToken}`;
+        record.notifications = (record.notifications || [])
+          .filter(notification => notification.targetType !== 'date-voting')
+          .concat({
+            id: crypto.randomUUID(), audience: 'all', targetType: 'date-voting',
+            title: 'Fecha cerrada', detail: `La fecha del evento es ${option.date} a las ${option.time}.`,
+            createdAt: new Date().toISOString(), readBy: [organizerKey]
+          }).slice(-50);
+        return publicInvitation(record, request);
       });
       sendJson(response, 200, result);
       return;

@@ -1371,36 +1371,37 @@ function renderExpenses() {
 function renderDateOptions() {
   const container = $('#date-options');
   if (!container) return;
-  const uniqueDateOptions = Array.from(new Map((Array.isArray(dateOptions) ? dateOptions : []).map(option => [option.date, option])).values());
-  const hasDate = uniqueDateOptions.length > 0;
-  const hasVotingOptions = uniqueDateOptions.length > 1;
+  const options = uniqueDateOptions();
+  const hasDate = options.length > 0;
+  const hasVotingOptions = isDateVotingOpen();
   $('.date-panel').classList.toggle('hidden', !hasDate || currentTab !== 'overview');
   $('.date-panel .vote-tag').classList.toggle('hidden', !hasVotingOptions);
   $('.date-panel .panel-subtitle').classList.toggle('hidden', !hasVotingOptions);
   $('.date-panel .vote-footer').classList.toggle('hidden', !hasVotingOptions);
+  $('#close-date-voting-button')?.classList.toggle('hidden', !hasVotingOptions || !currentEvent.ownerToken);
   if (!hasDate) {
     container.innerHTML = '';
     return;
   }
   if (!hasVotingOptions) {
-    const option = uniqueDateOptions[0];
+    const option = options.find(item => item.date === currentEvent.date) || options[0];
     container.innerHTML = `
       <div class="single-date-confirmed">
         <span class="date-label"><strong>${formatDateLong(option.date)}</strong><small>${escapeHtml(option.time)}</small></span>
-        <span class="single-date-badge">Fecha confirmada</span>
+        <span class="single-date-badge">${currentEvent.dateVotingClosed ? 'Fecha cerrada' : 'Fecha confirmada'}</span>
       </div>`;
     return;
   }
-  const maxVotes = Math.max(1, ...uniqueDateOptions.map(option => option.votes));
-  container.innerHTML = uniqueDateOptions.map(option => `
+  const maxVotes = Math.max(1, ...options.map(option => option.votes));
+  container.innerHTML = options.map(option => `
     <button class="date-option ${selectedDate === option.date ? 'selected' : ''}" data-date="${option.date}" type="button">
       <span class="date-label"><strong>${formatDateLong(option.date)}</strong><small>${escapeHtml(option.time)}</small></span>
       <span class="vote-count">${option.votes} ${option.votes === 1 ? 'voto' : 'votos'}</span>
       <span class="vote-bar"><i style="width:${Math.max(14, (option.votes / maxVotes) * 100)}%"></i></span>
     </button>
   `).join('');
-  const totalVotes = uniqueDateOptions.reduce((sum, option) => sum + option.votes, 0);
-  $('#vote-message').textContent = currentVote ? `Tu voto: ${formatDateLong(currentVote)}` : `${totalVotes} votos registrados`;
+  const totalVotes = options.reduce((sum, option) => sum + option.votes, 0);
+  $('#vote-message').textContent = currentVote ? `Tu voto: ${formatDateLong(currentVote)}` : `${totalVotes} votos registrados · Elige una fecha`;
   $('#add-vote-button').textContent = currentVote && selectedDate === currentVote ? 'Votado ✓' : 'Votar →';
 }
 
@@ -1457,6 +1458,14 @@ function formatDateLong(dateValue) {
   return capitalize(new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).format(date).replace('.', ''));
 }
 
+function uniqueDateOptions() {
+  return Array.from(new Map((Array.isArray(dateOptions) ? dateOptions : []).map(option => [option.date, option])).values());
+}
+
+function isDateVotingOpen() {
+  return currentEvent?.dateVotingClosed !== true && uniqueDateOptions().length > 1;
+}
+
 function renderCurrentEvent() {
   const title = $('.breadcrumbs strong');
   const isEmptyWorkspace = currentEvent.id === 'empty-workspace';
@@ -1501,12 +1510,16 @@ function renderCurrentEvent() {
   }
   const meta = document.querySelectorAll('.meta-item strong');
   if (meta.length > 0) {
-    const dateText = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(currentEvent.date + 'T12:00:00'));
-    meta[0].textContent = capitalize(dateText);
+    if (isDateVotingOpen()) {
+      meta[0].textContent = 'Fecha por decidir';
+    } else {
+      const dateText = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(currentEvent.date + 'T12:00:00'));
+      meta[0].textContent = capitalize(dateText);
+    }
     meta[1].textContent = currentEvent.location;
   }
   const dateMeta = document.querySelector('.meta-item small');
-  if (dateMeta) dateMeta.textContent = `${currentEvent.time || '14:00'} h`;
+  if (dateMeta) dateMeta.textContent = isDateVotingOpen() ? 'Votación abierta' : `${currentEvent.time || '14:00'} h`;
   const locationMeta = document.querySelector('.meta-item:nth-child(2) small');
   if (locationMeta) {
     const mapQuery = encodeURIComponent(currentEvent.location);
@@ -1875,7 +1888,8 @@ $('#date-options').addEventListener('click', event => {
   persistAppState();
 });
 
-$('#add-vote-button').addEventListener('click', () => {
+$('#add-vote-button').addEventListener('click', async () => {
+  if (!isDateVotingOpen()) return;
   if (!selectedDate) {
     showToast('Elige primero la fecha que prefieres.');
     return;
@@ -1884,19 +1898,63 @@ $('#add-vote-button').addEventListener('click', () => {
     showToast('Ya has votado por esa fecha.');
     return;
   }
-  if (currentVote) {
-    const previousOption = dateOptions.find(option => option.date === currentVote);
-    if (previousOption) previousOption.votes = Math.max(0, previousOption.votes - 1);
-  }
   const selectedOption = dateOptions.find(option => option.date === selectedDate);
   if (!selectedOption) return;
-  selectedOption.votes += 1;
-  currentVote = selectedDate;
-  renderDateOptions();
-  $('#vote-message').textContent = `¡Voto registrado para ${formatDateLong(selectedDate)}!`;
-  $('#add-vote-button').textContent = 'Votado ✓';
-  if (persistAppState()) showToast(`Tu voto para ${formatDateLong(selectedDate)} se ha guardado.`);
-  syncRemoteEventState();
+  const voteButton = $('#add-vote-button');
+  voteButton.disabled = true;
+  voteButton.textContent = 'Guardando…';
+  try {
+    if (currentEvent.inviteToken) {
+      const invitation = await requestApi(`/api/invitations/${encodeURIComponent(currentEvent.inviteToken)}/date-vote`, {
+        method: 'POST', headers: communityHeaders(), body: JSON.stringify({ date: selectedDate })
+      });
+      currentEvent = { ...currentEvent, ...(invitation.event || {}) };
+      dateOptions = invitation.dateOptions || dateOptions;
+      eventNotifications = invitation.notifications || eventNotifications;
+    } else {
+      if (currentVote) {
+        const previousOption = dateOptions.find(option => option.date === currentVote);
+        if (previousOption) previousOption.votes = Math.max(0, previousOption.votes - 1);
+      }
+      selectedOption.votes += 1;
+    }
+    currentVote = selectedDate;
+    renderAll();
+    persistAppState();
+    showToast(`Tu voto para ${formatDateLong(selectedDate)} se ha guardado.`);
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    voteButton.disabled = false;
+    renderDateOptions();
+  }
+});
+
+$('#close-date-voting-button').addEventListener('click', async () => {
+  if (!isDateVotingOpen() || !currentEvent.ownerToken) return;
+  const option = dateOptions.find(item => item.date === selectedDate)
+    || dateOptions.slice().sort((a, b) => b.votes - a.votes)[0];
+  if (!option) return;
+  if (!window.confirm(`¿Cerrar la votación con ${formatDateLong(option.date)}? Después nadie podrá cambiar su voto.`)) return;
+  const button = $('#close-date-voting-button');
+  button.disabled = true;
+  try {
+    const invitation = await requestApi(`/api/invitations/${encodeURIComponent(currentEvent.inviteToken)}/date-voting`, {
+      method: 'PATCH', headers: { 'X-Organizer-Token': currentEvent.ownerToken }, body: JSON.stringify({ date: option.date })
+    });
+    currentEvent = { ...currentEvent, ...(invitation.event || {}) };
+    dateOptions = invitation.dateOptions || [option];
+    eventNotifications = invitation.notifications || eventNotifications;
+    selectedDate = option.date;
+    currentVote = option.date;
+    renderAll();
+    persistAppState();
+    showToast(`Fecha cerrada: ${formatDateLong(option.date)}.`);
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 function openDialog(id) {
@@ -2483,6 +2541,7 @@ async function completeEventWizard() {
     capacity,
     allowGuests: form.get('allowGuests') === 'on',
     allowGuestSharing: form.get('allowGuestSharing') === 'on',
+    dateVotingClosed: uniqueWizardDates.length < 2,
     imageIndex: wizardImageIndex < 0 ? 0 : wizardImageIndex,
     imageData: wizardEventImageData,
     invitees: wizardInvitees.slice()
@@ -2711,7 +2770,7 @@ async function loadInvitationFromLink() {
       tasks: cloneData(invitation.tasks),
       expenses: cloneData(invitation.expenses || []),
       dateOptions: cloneData(invitation.dateOptions),
-      selectedDate: existingState ? existingState.selectedDate : remoteEvent.date,
+      selectedDate: existingState ? existingState.selectedDate : (remoteEvent.dateVotingClosed ? remoteEvent.date : ''),
       currentVote: existingState ? existingState.currentVote : '',
       notifications: cloneData(invitation.notifications || [])
     };

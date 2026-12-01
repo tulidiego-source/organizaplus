@@ -157,6 +157,7 @@ class Event {
       capacity,
       allowGuests: input.allowGuests === true,
       allowGuestSharing: input.allowGuestSharing === true,
+      dateVotingClosed: input.dateVotingClosed === true,
       imageIndex: Number.isInteger(input.imageIndex) && input.imageIndex >= 0 && input.imageIndex < 9 ? input.imageIndex : 0,
       imageData: normalizeImageData(input.imageData, 'La imagen del evento')
     };
@@ -168,14 +169,23 @@ class Invitation {
     if (!body || typeof body !== 'object' || !/^[A-Za-z0-9_-]{1,80}$/.test(body.clientEventId || '')) throw new HttpError(400, 'El identificador del evento no es válido.');
     const attendees = Invitation.attendees(body.attendees);
     const event = Event.from({ id: body.clientEventId, ...(body.event || {}) });
+    const dateOptions = Invitation.dateOptions(body.dateOptions);
+    event.dateVotingClosed = event.dateVotingClosed || dateOptions.length < 2;
     if (!attendees.length || Invitation.headcount(attendees) > event.capacity) throw new HttpError(400, 'El número inicial de asistentes supera el aforo.');
     if (ownerUserId) attendees[0].accountUserId = ownerUserId;
     return {
       id: crypto.randomBytes(16).toString('hex'), clientEventId: body.clientEventId,
       token: crypto.randomBytes(24).toString('base64url'), ownerToken: crypto.randomBytes(24).toString('base64url'),
-      ownerUserId, event, attendees, tasks: Invitation.tasks(body.tasks),
-      dateOptions: Invitation.dateOptions(body.dateOptions), expenses: Invitation.expenses(body.expenses || []),
-      chatMessages: [], photos: [], notifications: [], createdAt: new Date().toISOString()
+      ownerUserId, event, attendees, tasks: Invitation.tasks(body.tasks), dateOptions,
+      expenses: Invitation.expenses(body.expenses || []),
+      chatMessages: [], photos: [],
+      notifications: event.dateVotingClosed ? [] : [{
+        id: crypto.randomUUID(), audience: 'all', targetType: 'date-voting',
+        title: 'Votación de fecha abierta',
+        detail: 'Elige qué fecha te viene mejor para el evento.',
+        createdAt: new Date().toISOString()
+      }],
+      createdAt: new Date().toISOString()
     };
   }
 

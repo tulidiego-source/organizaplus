@@ -22,7 +22,7 @@
 
       <div class="workspace-label event-label">ESTE EVENTO</div>
       <nav class="event-nav">
-        <button class="nav-link active" data-tab="overview" aria-label="Inicio" title="Inicio"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path><path d="M9 21v-7h6v7"></path></svg></span> Inicio</button>
+        <button class="nav-link active" data-tab="overview" aria-label="Inicio" title="Inicio"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path><path d="M9 21v-7h6v7"></path></svg></span> Inicio<span class="section-notification-dot" data-section-dot="overview"></span></button>
         <button class="nav-link" data-tab="attendees" aria-label="Asistentes" title="Asistentes"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span> Asistentes <span class="nav-count" id="nav-attendee-count">12</span><span class="section-notification-dot" data-section-dot="attendees"></span></button>
         <button class="nav-link" data-tab="tasks" aria-label="Qué llevar" title="Qué llevar"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 6h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 9H6"></path><circle cx="10" cy="21" r="1"></circle><circle cx="18" cy="21" r="1"></circle><path d="M9 6V4h6v2"></path></svg></span> Qué llevar <span class="nav-count" id="nav-task-count">8</span><span class="section-notification-dot" data-section-dot="tasks"></span></button>
         <button class="nav-link" data-tab="expenses" aria-label="Gastos" title="Gastos"><span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18M7 15h4"></path></svg></span> Gastos<span class="section-notification-dot" data-section-dot="expenses"></span></button>
@@ -127,7 +127,7 @@
             </div>
             <p class="panel-subtitle">Vota por tu opción favorita. ¡Ya casi hay fecha!</p>
             <div class="date-options" id="date-options"></div>
-            <div class="vote-footer"><span id="vote-message">16 de 18 personas han votado</span><button id="add-vote-button">Votar <span>→</span></button></div>
+            <div class="vote-footer"><span id="vote-message">Elige la fecha que prefieres</span><button id="add-vote-button">Votar <span>→</span></button><button class="secondary-button hidden" id="close-date-voting-button" type="button">Cerrar votación</button></div>
           </section>
         </div>
 

@@ -508,6 +508,8 @@ h1 { margin-bottom: 6px; color: #172f46; font-size: clamp(24px, 2.4vw, 31px); fo
 .vote-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; color: #4b647a; font-size: 9px; }
 .vote-footer button { padding: 0; border: 0; background: transparent; color: var(--primary); font-size: 10px; font-weight: 700; }
 .vote-footer button span { padding-left: 5px; font-size: 14px; }
+.vote-footer #close-date-voting-button { padding: 7px 9px; border: 1px solid #bfd5e5; border-radius: 7px; background: #edf7fd; color: #155b8a; }
+.vote-footer #close-date-voting-button:hover { border-color: #86b9d9; background: #e2f2fc; }
 .attendees-panel { margin-top: 15px; padding: 17px 19px; }
 .attendee-title-count { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-left: 4px; border-radius: 50%; background: #edf7fd; color: #155b8a; font: 700 10px 'DM Sans', sans-serif; vertical-align: 2px; }
 .attendee-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 15px; }
