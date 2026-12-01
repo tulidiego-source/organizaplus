@@ -110,6 +110,15 @@
           </div>
         </section>
 
+        <section class="notification-pending hidden" id="push-notification-prompt" aria-live="polite">
+          <span aria-hidden="true">♢</span>
+          <div>
+            <strong id="push-prompt-title">Activa las notificaciones del evento</strong>
+            <p id="push-prompt-copy">Recibirás avisos cuando cambie la fecha, haya mensajes o se comparta algo.</p>
+          </div>
+          <button class="text-button" id="push-prompt-button" type="button">Activarlas <span>→</span></button>
+        </section>
+
         <div class="content-grid">
           <section class="panel plan-panel" id="plan-panel">
             <div class="panel-heading">
@@ -217,7 +226,7 @@
       <p>Tu nombre y avatar aparecerán al organizar eventos.</p>
       <div class="push-settings">
         <strong>Notificaciones en el móvil</strong>
-        <p>Actívalas para enterarte de cambios, mensajes y fotos aunque no tengas la app abierta.</p>
+        <p id="push-description">Actívalas para enterarte de cambios, mensajes y fotos aunque no tengas la app abierta.</p>
         <button class="secondary-button" id="enable-push-button" type="button">Activar notificaciones</button>
         <small class="sync-note" id="push-feedback"></small>
       </div>

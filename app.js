@@ -89,6 +89,7 @@ async function enablePushNotifications() {
   }
   if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
     feedback.textContent = 'Este navegador no admite notificaciones push.';
+    updatePushNotificationUi();
     return;
   }
   button.disabled = true;
@@ -96,20 +97,72 @@ async function enablePushNotifications() {
   try {
     const keyResult = await requestApi('/api/push/public-key');
     if (!keyResult.enabled || !keyResult.publicKey) throw new Error('El servidor todavía no tiene activadas las notificaciones push.');
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') throw new Error('Has bloqueado las notificaciones. Puedes permitirlas desde los ajustes del navegador.');
+    const permission = Notification.permission === 'denied'
+      ? 'denied'
+      : await Notification.requestPermission();
+    if (permission !== 'granted') throw new Error(pushNotificationInstructions('denied'));
     const registration = serviceWorkerRegistration || await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(keyResult.publicKey) });
     await requestApi(`/api/invitations/${encodeURIComponent(currentEvent.inviteToken)}/push-subscriptions`, {
       method: 'POST', headers: communityHeaders(), body: JSON.stringify(subscription.toJSON())
     });
+    try { localStorage.setItem(`organiza-plus.push.${currentEvent.inviteToken}`, 'enabled'); } catch (error) { console.warn('No se pudo guardar el estado local de las notificaciones.', error); }
     feedback.textContent = 'Notificaciones activadas para este evento.';
     showToast('Te avisaremos de los cambios del evento.');
+    updatePushNotificationUi();
   } catch (error) {
     feedback.textContent = error.message;
+    updatePushNotificationUi();
   } finally {
     button.disabled = false;
   }
+}
+
+function pushNotificationInstructions(permission = '') {
+  if (permission === 'denied') {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent)
+      ? 'En iPhone/iPad: abre Ajustes > Notificaciones > Safari (o OrganizaT) y permite avisos. Si no aparece, añade primero la web a la pantalla de inicio.'
+      : 'Has bloqueado los avisos. Pulsa el candado de la barra del navegador > Notificaciones > Permitir y vuelve a intentarlo.';
+  }
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+    return 'En iPhone/iPad: abre esta web en Safari, pulsa Compartir > Añadir a pantalla de inicio, abre la app instalada y permite los avisos.';
+  }
+  if (/Android/i.test(navigator.userAgent)) {
+    return 'En Android: pulsa el menú ⋮ del navegador > Ajustes del sitio > Notificaciones y permite los avisos para esta web.';
+  }
+  return 'Cuando el navegador lo pregunte, pulsa «Permitir». Si ya lo bloqueaste, pulsa el candado de la barra > Notificaciones > Permitir.';
+}
+
+function updatePushNotificationUi() {
+  const prompt = $('#push-notification-prompt');
+  const button = $('#enable-push-button');
+  const feedback = $('#push-feedback');
+  const description = $('#push-description');
+  const promptTitle = $('#push-prompt-title');
+  const promptCopy = $('#push-prompt-copy');
+  if (!prompt || !button || !feedback || !description || !promptTitle || !promptCopy) return;
+  const hasEvent = Boolean(currentEvent?.inviteToken);
+  const supported = 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
+  let enabled = false;
+  try { enabled = hasEvent && localStorage.getItem(`organiza-plus.push.${currentEvent.inviteToken}`) === 'enabled'; } catch (error) { /* almacenamiento no disponible */ }
+  prompt.classList.toggle('hidden', !hasEvent || enabled);
+  button.disabled = !hasEvent || !supported;
+  if (!hasEvent) {
+    description.textContent = 'Entra en un evento para activar sus notificaciones.';
+    return;
+  }
+  if (!supported) {
+    promptTitle.textContent = 'Este navegador no admite avisos push';
+    promptCopy.textContent = 'Prueba con Chrome, Edge o Safari desde el móvil y abre el evento allí.';
+    button.textContent = 'No disponible';
+    description.textContent = promptCopy.textContent;
+    return;
+  }
+  const instructions = pushNotificationInstructions(Notification.permission);
+  promptTitle.textContent = Notification.permission === 'denied' ? 'Permite las notificaciones para este evento' : 'Activa las notificaciones del evento';
+  promptCopy.textContent = Notification.permission === 'denied' ? instructions : 'Recibirás avisos cuando cambie la fecha, haya mensajes o se comparta algo.';
+  description.textContent = instructions;
+  button.textContent = Notification.permission === 'denied' ? 'Ver cómo activarlas' : 'Activar notificaciones';
 }
 
 async function requestApi(route, options = {}) {
@@ -620,6 +673,7 @@ function openProfile() {
   selectedAvatarIndex = customAvatarImageData ? -1 : (Number.isInteger(Number(authUser.avatar)) ? Number(authUser.avatar) : 0);
   $('#profile-feedback').textContent = '';
   renderAvatarPicker();
+  updatePushNotificationUi();
   openDialog('#profile-modal');
 }
 
@@ -1527,6 +1581,7 @@ function renderCurrentEvent() {
   }
   const heading = document.querySelector('.breadcrumbs strong');
   if (heading) heading.textContent = currentEvent.name;
+  updatePushNotificationUi();
 }
 
 function capitalize(value) {
@@ -2089,6 +2144,7 @@ $('#join-guest-button').addEventListener('click', () => {
 
 $('#profile-button').addEventListener('click', openProfile);
 $('#enable-push-button').addEventListener('click', enablePushNotifications);
+$('#push-prompt-button').addEventListener('click', enablePushNotifications);
 
 $('#event-image-upload').addEventListener('change', event => {
   const file = event.target.files[0];

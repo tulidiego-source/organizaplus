@@ -65,6 +65,12 @@ WHERE schemaname = 'public'
 
 La pantalla de inicio de sesión incluye «¿Has olvidado tu contraseña?». El servidor genera un código de 6 cifras válido durante 10 minutos, lo almacena de forma hasheada y lo envía mediante Resend. Para activarlo en producción configura `RESEND_API_KEY` y `EMAIL_FROM`; el dominio de `EMAIL_FROM` debe estar verificado en Resend.
 
+## Notificaciones y disponibilidad del servidor
+
+Las notificaciones push necesitan una URL pública con HTTPS, PostgreSQL y las claves VAPID configuradas en el servidor (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y opcionalmente `VAPID_SUBJECT`). Cada persona debe permitir los avisos en su navegador; en iPhone/iPad debe abrir la web en Safari, añadirla a la pantalla de inicio y activar los avisos de la aplicación instalada.
+
+El proceso de Node debe estar ejecutándose para responder a la API y enviar avisos. En el [render.yaml](./render.yaml) incluido el servicio está configurado con el plan gratuito de Render, que puede suspenderse tras un periodo sin tráfico; al volver a entrar suele arrancar de nuevo, pero puede haber unos segundos de espera y durante la suspensión no se pueden enviar avisos. Para evitarlo, cambia el servicio a un plan de Render que mantenga la instancia activa o usa otro alojamiento con proceso siempre encendido. La base de datos PostgreSQL debe permanecer activa en cualquier caso.
+
 ## Probar
 
 ```powershell
